@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GDP by country (nominal) — report</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f6f7f9;
+    --surface: #ffffff;
+    --text: #191919;
+    --text-2: #666666;
+    --hairline: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --accent: #257de0;
+    --accent-wash: rgba(37, 125, 224, 0.08);
+    --header-from: #0e3d7e;
+    --header-to: #1b64be;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px rgba(16, 24, 40, 0.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --text: #efefef;
+      --text-2: #9c9c9c;
+      --hairline: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.10);
+      --accent: #338ced;
+      --accent-wash: rgba(51, 140, 237, 0.12);
+      --header-from: #0b2a57;
+      --header-to: #154a8f;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+
+  header {
+    background: linear-gradient(135deg, var(--header-from), var(--header-to));
+    color: #fff;
+    padding: 40px 24px 88px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .eyebrow { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; margin: 0 0 6px; }
+  h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.15; margin: 0 0 12px; font-weight: 650; letter-spacing: -.01em; }
+  .lede { margin: 0; max-width: 720px; opacity: .88; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .meta span {
+    background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .18);
+    border-radius: 999px; padding: 4px 12px; font-size: 13px;
+  }
+  .meta a { text-underline-offset: 2px; }
+
+  main { margin-top: -60px; padding: 0 24px 48px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+
+  .insights { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  @media (max-width: 960px) { .insights { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .insights { grid-template-columns: 1fr; } }
+  .insight { padding: 20px 22px; position: relative; overflow: hidden; }
+  .insight::before {
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent);
+  }
+  .insight .label { font-size: 13px; color: var(--text-2); margin: 0 0 6px; font-weight: 500; }
+  .insight .value { font-size: 32px; font-weight: 650; line-height: 1.1; margin: 0 0 8px; letter-spacing: -.01em; }
+  .insight .note { font-size: 13.5px; color: var(--text-2); margin: 0; }
+
+  section { margin-top: 24px; }
+  .section-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; padding: 22px 24px 0; }
+  h2 { font-size: 18px; margin: 0; font-weight: 620; }
+  .sub { color: var(--text-2); font-size: 13.5px; margin: 2px 0 0; }
+
+  .seg { display: inline-flex; background: var(--page); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+  .seg button {
+    font: inherit; font-size: 13px; color: var(--text-2); background: none; border: 0;
+    padding: 6px 12px; border-radius: 7px; cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .seg button:focus-visible, .search:focus-visible, th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .chart-box { position: relative; height: 520px; padding: 12px 24px 20px; }
+  .fallback { display: none; padding: 8px 24px 24px; }
+  .fallback .row { display: grid; grid-template-columns: 140px 1fr 80px; gap: 10px; align-items: center; font-size: 13px; margin: 6px 0; }
+  .fallback .bar { height: 18px; background: var(--accent); border-radius: 0 4px 4px 0; }
+  .fallback .num { color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 16px 24px; }
+  .search {
+    flex: 1 1 260px; font: inherit; color: var(--text); background: var(--page);
+    border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px 9px 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='M11 11l3.5 3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: 12px center;
+  }
+  .count { color: var(--text-2); font-size: 13px; }
+  .table-scroll { max-height: 640px; overflow: auto; border-top: 1px solid var(--hairline); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  thead th {
+    position: sticky; top: 0; z-index: 1; background: var(--surface);
+    border-bottom: 1px solid var(--hairline); text-align: right; padding: 0; white-space: nowrap;
+  }
+  thead th:nth-child(-n+2) { text-align: left; }
+  th button {
+    all: unset; box-sizing: border-box; display: block; width: 100%; padding: 12px 16px; cursor: pointer;
+    font-weight: 600; font-size: 12.5px; color: var(--text-2); text-align: inherit;
+  }
+  th button:hover { color: var(--text); }
+  th button .arrow { display: inline-block; width: 1em; opacity: .35; }
+  th[aria-sort] button { color: var(--text); }
+  th[aria-sort] button .arrow { opacity: 1; color: var(--accent); }
+  td { padding: 9px 16px; border-bottom: 1px solid var(--hairline); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td:nth-child(-n+2) { text-align: left; }
+  td.rank { color: var(--text-2); width: 56px; }
+  td.country { font-weight: 500; white-space: normal; }
+  tbody tr:hover { background: var(--accent-wash); }
+  .missing { color: var(--text-2); opacity: .6; }
+  .yr { font-size: 11px; color: var(--text-2); margin-left: 4px; }
+  .share { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .share i { display: inline-block; height: 6px; border-radius: 3px; background: var(--accent); opacity: .85; }
+  .empty { padding: 32px; text-align: center; color: var(--text-2); }
+
+  footer { color: var(--text-2); font-size: 13px; margin-top: 28px; line-height: 1.6; }
+  footer p { margin: 0 0 6px; }
+
+  @media (max-width: 640px) {
+    .chart-box { height: 480px; padding: 8px 12px 16px; }
+    td, th button { padding-left: 10px; padding-right: 10px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="eyebrow">Data report</p>
+    <h1>GDP by country, nominal</h1>
+    <p class="lede">Gross domestic product estimates in current US dollars for <span id="n-countries"></span> countries and territories, as published by the IMF, the World Bank and the United Nations.</p>
+    <div class="meta">
+      <span>Source: <a id="src-link" target="_blank" rel="noopener"></a></span>
+      <span>Scraped <strong id="scraped"></strong></span>
+      <span id="lastmod"></span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="insights" id="insights" aria-label="Key insights"></div>
+
+    <section class="card" aria-labelledby="chart-title">
+      <div class="section-head">
+        <div>
+          <h2 id="chart-title">Top 15 economies</h2>
+          <p class="sub" id="chart-sub"></p>
+        </div>
+        <div class="seg" role="group" aria-label="Data source" id="source-toggle"></div>
+      </div>
+      <div class="chart-box" id="chart-box"><canvas id="chart" role="img" aria-label="Bar chart of the 15 largest economies by nominal GDP"></canvas></div>
+      <div class="fallback" id="fallback"></div>
+    </section>
+
+    <section class="card" aria-labelledby="table-title">
+      <div class="section-head">
+        <div>
+          <h2 id="table-title">All countries</h2>
+          <p class="sub">Click a column to sort. Values in current US$. A small year after a value means that source's latest figure is older than its column year.</p>
+        </div>
+      </div>
+      <div class="toolbar">
+        <input class="search" id="search" type="search" placeholder="Search countries…" aria-label="Search countries">
+        <span class="count" id="count" aria-live="polite"></span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr id="thead-row"></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>No countries match your search.</div>
+      </div>
+    </section>
+
+    <footer>
+      <p>Figures are nominal GDP in current US dollars as shown on the Wikipedia page, which cites the IMF World Economic Outlook, World Bank and UN data. The three sources cover different years, so gaps between them partly reflect growth and exchange-rate moves, not only methodology.</p>
+      <p>"Share of world" uses each source's own World total from the same table. Data is embedded in this file; the chart library loads from a CDN, with a plain bar list as an offline fallback.</p>
+    </footer>
+  </div>
+</main>
+
+<script id="gdp-data" type="application/json">{"source_url":"https://en.wikipedia.org/wiki/List_of_countries_by_GDP_(nominal)","scraped_on":"23 December 2026","page_last_edited":"8 December 2026","years":{"imf":2026,"world_bank":2025,"un":2024},"world":{"imf":128003776,"world_bank":118350166,"un":111565144},"rows":[{"country":"United States","imf_gdp_usd_mn":32642373,"imf_year":2026,"world_bank_gdp_usd_mn":30769700,"world_bank_year":2025,"un_gdp_usd_mn":29298000,"un_year":2024},{"country":"China","imf_gdp_usd_mn":21546403,"imf_year":2026,"world_bank_gdp_usd_mn":19498039,"world_bank_year":2025,"un_gdp_usd_mn":18743802,"un_year":2024},{"country":"Germany","imf_gdp_usd_mn":5471299,"imf_year":2026,"world_bank_gdp_usd_mn":5050923,"world_bank_year":2025,"un_gdp_usd_mn":4659929,"un_year":2024},{"country":"Japan","imf_gdp_usd_mn":4341986,"imf_year":2026,"world_bank_gdp_usd_mn":4435163,"world_bank_year":2025,"un_gdp_usd_mn":4026211,"un_year":2024},{"country":"United Kingdom","imf_gdp_usd_mn":4268446,"imf_year":2026,"world_bank_gdp_usd_mn":4002588,"world_bank_year":2025,"un_gdp_usd_mn":3685881,"un_year":2024},{"country":"India","imf_gdp_usd_mn":4060207,"imf_year":2026,"world_bank_gdp_usd_mn":3956067,"world_bank_year":2025,"un_gdp_usd_mn":3952244,"un_year":2024},{"country":"France","imf_gdp_usd_mn":3554155,"imf_year":2026,"world_bank_gdp_usd_mn":3366316,"world_bank_year":2025,"un_gdp_usd_mn":3160443,"un_year":2024},{"country":"Russia","imf_gdp_usd_mn":2861156,"imf_year":2026,"world_bank_gdp_usd_mn":2561310,"world_bank_year":2025,"un_gdp_usd_mn":2173386,"un_year":2024},{"country":"Italy","imf_gdp_usd_mn":2701737,"imf_year":2026,"world_bank_gdp_usd_mn":2551557,"world_bank_year":2025,"un_gdp_usd_mn":2380825,"un_year":2024},{"country":"Brazil","imf_gdp_usd_mn":2654761,"imf_year":2026,"world_bank_gdp_usd_mn":2279920,"world_bank_year":2025,"un_gdp_usd_mn":2185822,"un_year":2024},{"country":"Canada","imf_gdp_usd_mn":2490256,"imf_year":2026,"world_bank_gdp_usd_mn":2319900,"world_bank_year":2025,"un_gdp_usd_mn":2270076,"un_year":2024},{"country":"South Korea","imf_gdp_usd_mn":2245847,"imf_year":2026,"world_bank_gdp_usd_mn":1872375,"world_bank_year":2025,"un_gdp_usd_mn":1875388,"un_year":2024},{"country":"Mexico","imf_gdp_usd_mn":2176236,"imf_year":2026,"world_bank_gdp_usd_mn":1832641,"world_bank_year":2025,"un_gdp_usd_mn":1852723,"un_year":2024},{"country":"Australia","imf_gdp_usd_mn":2110657,"imf_year":2026,"world_bank_gdp_usd_mn":1798519,"world_bank_year":2025,"un_gdp_usd_mn":1830610,"un_year":2024},{"country":"Spain","imf_gdp_usd_mn":2085276,"imf_year":2026,"world_bank_gdp_usd_mn":1906453,"world_bank_year":2025,"un_gdp_usd_mn":1722746,"un_year":2024},{"country":"Turkey","imf_gdp_usd_mn":1817987,"imf_year":2026,"world_bank_gdp_usd_mn":1597293,"world_bank_year":2025,"un_gdp_usd_mn":1323255,"un_year":2024},{"country":"Indonesia","imf_gdp_usd_mn":1479954,"imf_year":2026,"world_bank_gdp_usd_mn":1445643,"world_bank_year":2025,"un_gdp_usd_mn":1396300,"un_year":2024},{"country":"Netherlands","imf_gdp_usd_mn":1423856,"imf_year":2026,"world_bank_gdp_usd_mn":1332768,"world_bank_year":2025,"un_gdp_usd_mn":1214928,"un_year":2024},{"country":"Saudi Arabia","imf_gdp_usd_mn":1343346,"imf_year":2026,"world_bank_gdp_usd_mn":1276943,"world_bank_year":2025,"un_gdp_usd_mn":1254141,"un_year":2024},{"country":"Switzerland","imf_gdp_usd_mn":1135739,"imf_year":2026,"world_bank_gdp_usd_mn":1043530,"world_bank_year":2025,"un_gdp_usd_mn":936564,"un_year":2024},{"country":"Poland","imf_gdp_usd_mn":1133088,"imf_year":2026,"world_bank_gdp_usd_mn":1035492,"world_bank_year":2025,"un_gdp_usd_mn":914696,"un_year":2024},{"country":"Taiwan","imf_gdp_usd_mn":1019696,"imf_year":2026,"world_bank_gdp_usd_mn":null,"world_bank_year":null,"un_gdp_usd_mn":null,"un_year":null},{"country":"Belgium","imf_gdp_usd_mn":772699,"imf_year":2026,"world_bank_gdp_usd_mn":725466,"world_bank_year":2025,"un_gdp_usd_mn":664564,"un_year":2024},{"country":"Argentina","imf_gdp_usd_mn":768206,"imf_year":2026,"world_bank_gdp_usd_mn":683098,"world_bank_year":2025,"un_gdp_usd_mn":638365,"un_year":2024},{"country":"Israel","imf_gdp_usd_mn":746982,"imf_year":2026,"world_bank_gdp_usd_mn":610778,"world_bank_year":2025,"un_gdp_usd_mn":542286,"un_year":2024},{"country":"Sweden","imf_gdp_usd_mn":745081,"imf_year":2026,"world_bank_gdp_usd_mn":668999,"world_bank_year":2025,"un_gdp_usd_mn":604899,"un_year":2024},{"country":"Ireland","imf_gdp_usd_mn":709972,"imf_year":2026,"world_bank_gdp_usd_mn":721701,"world_bank_year":2025,"un_gdp_usd_mn":577389,"un_year":2024},{"country":"Singapore","imf_gdp_usd_mn":667889,"imf_year":2026,"world_bank_gdp_usd_mn":603870,"world_bank_year":2025,"un_gdp_usd_mn":547387,"un_year":2024},{"country":"United Arab Emirates","imf_gdp_usd_mn":661018,"imf_year":2026,"world_bank_gdp_usd_mn":552325,"world_bank_year":2024,"un_gdp_usd_mn":552325,"un_year":2024},{"country":"Norway","imf_gdp_usd_mn":651712,"imf_year":2026,"world_bank_gdp_usd_mn":530756,"world_bank_year":2025,"un_gdp_usd_mn":483593,"un_year":2024},{"country":"Austria","imf_gdp_usd_mn":616896,"imf_year":2026,"world_bank_gdp_usd_mn":579470,"world_bank_year":2025,"un_gdp_usd_mn":534791,"un_year":2024},{"country":"Thailand","imf_gdp_usd_mn":599115,"imf_year":2026,"world_bank_gdp_usd_mn":577010,"world_bank_year":2025,"un_gdp_usd_mn":526518,"un_year":2024},{"country":"Colombia","imf_gdp_usd_mn":572735,"imf_year":2026,"world_bank_gdp_usd_mn":457410,"world_bank_year":2025,"un_gdp_usd_mn":418542,"un_year":2024},{"country":"Malaysia","imf_gdp_usd_mn":547100,"imf_year":2026,"world_bank_gdp_usd_mn":472193,"world_bank_year":2025,"un_gdp_usd_mn":421972,"un_year":2024},{"country":"Vietnam","imf_gdp_usd_mn":542130,"imf_year":2026,"world_bank_gdp_usd_mn":514697,"world_bank_year":2025,"un_gdp_usd_mn":476388,"un_year":2024},{"country":"Bangladesh","imf_gdp_usd_mn":506357,"imf_year":2026,"world_bank_gdp_usd_mn":456319,"world_bank_year":2025,"un_gdp_usd_mn":432742,"un_year":2024},{"country":"Philippines","imf_gdp_usd_mn":501692,"imf_year":2026,"world_bank_gdp_usd_mn":487086,"world_bank_year":2025,"un_gdp_usd_mn":461618,"un_year":2024},{"country":"Denmark","imf_gdp_usd_mn":499354,"imf_year":2026,"world_bank_gdp_usd_mn":462527,"world_bank_year":2025,"un_gdp_usd_mn":424525,"un_year":2024},{"country":"South Africa","imf_gdp_usd_mn":489083,"imf_year":2026,"world_bank_gdp_usd_mn":427184,"world_bank_year":2025,"un_gdp_usd_mn":401145,"un_year":2024},{"country":"Romania","imf_gdp_usd_mn":470091,"imf_year":2026,"world_bank_gdp_usd_mn":428678,"world_bank_year":2025,"un_gdp_usd_mn":382770,"un_year":2024},{"country":"Hong Kong","imf_gdp_usd_mn":455156,"imf_year":2026,"world_bank_gdp_usd_mn":427310,"world_bank_year":2025,"un_gdp_usd_mn":406863,"un_year":2024},{"country":"Pakistan","imf_gdp_usd_mn":450134,"imf_year":2026,"world_bank_gdp_usd_mn":407307,"world_bank_year":2025,"un_gdp_usd_mn":379120,"un_year":2024},{"country":"Egypt","imf_gdp_usd_mn":442886,"imf_year":2026,"world_bank_gdp_usd_mn":365255,"world_bank_year":2025,"un_gdp_usd_mn":306907,"un_year":2024},{"country":"Czech Republic","imf_gdp_usd_mn":427953,"imf_year":2026,"world_bank_gdp_usd_mn":391027,"world_bank_year":2025,"un_gdp_usd_mn":345037,"un_year":2024},{"country":"Chile","imf_gdp_usd_mn":402243,"imf_year":2026,"world_bank_gdp_usd_mn":357371,"world_bank_year":2025,"un_gdp_usd_mn":330267,"un_year":2024},{"country":"Peru","imf_gdp_usd_mn":399593,"imf_year":2026,"world_bank_gdp_usd_mn":334855,"world_bank_year":2025,"un_gdp_usd_mn":289329,"un_year":2024},{"country":"Kazakhstan","imf_gdp_usd_mn":397921,"imf_year":2026,"world_bank_gdp_usd_mn":306239,"world_bank_year":2025,"un_gdp_usd_mn":291480,"un_year":2024},{"country":"Nigeria","imf_gdp_usd_mn":386671,"imf_year":2026,"world_bank_gdp_usd_mn":290794,"world_bank_year":2025,"un_gdp_usd_mn":252084,"un_year":2024},{"country":"Portugal","imf_gdp_usd_mn":375197,"imf_year":2026,"world_bank_gdp_usd_mn":346640,"world_bank_year":2025,"un_gdp_usd_mn":313271,"un_year":2024},{"country":"Finland","imf_gdp_usd_mn":338564,"imf_year":2026,"world_bank_gdp_usd_mn":317039,"world_bank_year":2025,"un_gdp_usd_mn":298697,"un_year":2024},{"country":"Algeria","imf_gdp_usd_mn":331894,"imf_year":2026,"world_bank_gdp_usd_mn":287031,"world_bank_year":2025,"un_gdp_usd_mn":266972,"un_year":2024},{"country":"Iran","imf_gdp_usd_mn":311950,"imf_year":2026,"world_bank_gdp_usd_mn":362682,"world_bank_year":2025,"un_gdp_usd_mn":448092,"un_year":2024},{"country":"Greece","imf_gdp_usd_mn":304627,"imf_year":2026,"world_bank_gdp_usd_mn":280636,"world_bank_year":2025,"un_gdp_usd_mn":257145,"un_year":2024},{"country":"New Zealand","imf_gdp_usd_mn":273395,"imf_year":2026,"world_bank_gdp_usd_mn":264057,"world_bank_year":2025,"un_gdp_usd_mn":260172,"un_year":2024},{"country":"Hungary","imf_gdp_usd_mn":265911,"imf_year":2026,"world_bank_gdp_usd_mn":246490,"world_bank_year":2025,"un_gdp_usd_mn":222905,"un_year":2024},{"country":"Cuba","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":107352,"world_bank_year":2020,"un_gdp_usd_mn":252063,"un_year":2024},{"country":"Iraq","imf_gdp_usd_mn":245234,"imf_year":2026,"world_bank_gdp_usd_mn":254367,"world_bank_year":2025,"un_gdp_usd_mn":279641,"un_year":2024},{"country":"Ukraine","imf_gdp_usd_mn":229406,"imf_year":2026,"world_bank_gdp_usd_mn":214233,"world_bank_year":2025,"un_gdp_usd_mn":190741,"un_year":2024},{"country":"Qatar","imf_gdp_usd_mn":203044,"imf_year":2026,"world_bank_gdp_usd_mn":215560,"world_bank_year":2025,"un_gdp_usd_mn":219163,"un_year":2024},{"country":"Morocco","imf_gdp_usd_mn":195632,"imf_year":2026,"world_bank_gdp_usd_mn":182374,"world_bank_year":2025,"un_gdp_usd_mn":160606,"un_year":2024},{"country":"Uzbekistan","imf_gdp_usd_mn":178167,"imf_year":2026,"world_bank_gdp_usd_mn":147038,"world_bank_year":2025,"un_gdp_usd_mn":114965,"un_year":2024},{"country":"Slovakia","imf_gdp_usd_mn":167062,"imf_year":2026,"world_bank_gdp_usd_mn":154530,"world_bank_year":2025,"un_gdp_usd_mn":141776,"un_year":2024},{"country":"Angola","imf_gdp_usd_mn":157297,"imf_year":2026,"world_bank_gdp_usd_mn":122175,"world_bank_year":2025,"un_gdp_usd_mn":117159,"un_year":2024},{"country":"Kenya","imf_gdp_usd_mn":151151,"imf_year":2026,"world_bank_gdp_usd_mn":135941,"world_bank_year":2025,"un_gdp_usd_mn":120340,"un_year":2024},{"country":"Kuwait","imf_gdp_usd_mn":146911,"imf_year":2026,"world_bank_gdp_usd_mn":157209,"world_bank_year":2025,"un_gdp_usd_mn":160227,"un_year":2024},{"country":"Bulgaria","imf_gdp_usd_mn":146507,"imf_year":2026,"world_bank_gdp_usd_mn":130777,"world_bank_year":2025,"un_gdp_usd_mn":113343,"un_year":2024},{"country":"Dominican Republic","imf_gdp_usd_mn":146362,"imf_year":2026,"world_bank_gdp_usd_mn":127407,"world_bank_year":2025,"un_gdp_usd_mn":124282,"un_year":2024},{"country":"Ecuador","imf_gdp_usd_mn":138199,"imf_year":2026,"world_bank_gdp_usd_mn":130321,"world_bank_year":2025,"un_gdp_usd_mn":124676,"un_year":2024},{"country":"Puerto Rico","imf_gdp_usd_mn":133222,"imf_year":2026,"world_bank_gdp_usd_mn":129368,"world_bank_year":2025,"un_gdp_usd_mn":125842,"un_year":2024},{"country":"Guatemala","imf_gdp_usd_mn":132270,"imf_year":2026,"world_bank_gdp_usd_mn":123306,"world_bank_year":2025,"un_gdp_usd_mn":113200,"un_year":2024},{"country":"Ghana","imf_gdp_usd_mn":128638,"imf_year":2026,"world_bank_gdp_usd_mn":114210,"world_bank_year":2025,"un_gdp_usd_mn":82938,"un_year":2024},{"country":"Ethiopia","imf_gdp_usd_mn":127145,"imf_year":2026,"world_bank_gdp_usd_mn":126359,"world_bank_year":2025,"un_gdp_usd_mn":142275,"un_year":2024},{"country":"Venezuela","imf_gdp_usd_mn":124184,"imf_year":2026,"world_bank_gdp_usd_mn":99661,"world_bank_year":2025,"un_gdp_usd_mn":150494,"un_year":2024},{"country":"DR Congo","imf_gdp_usd_mn":122281,"imf_year":2026,"world_bank_gdp_usd_mn":91031,"world_bank_year":2025,"un_gdp_usd_mn":75322,"un_year":2024},{"country":"Oman","imf_gdp_usd_mn":121397,"imf_year":2026,"world_bank_gdp_usd_mn":109605,"world_bank_year":2025,"un_gdp_usd_mn":107137,"un_year":2024},{"country":"Croatia","imf_gdp_usd_mn":115915,"imf_year":2026,"world_bank_gdp_usd_mn":105060,"world_bank_year":2025,"un_gdp_usd_mn":92662,"un_year":2024},{"country":"Costa Rica","imf_gdp_usd_mn":115254,"imf_year":2026,"world_bank_gdp_usd_mn":102905,"world_bank_year":2025,"un_gdp_usd_mn":95350,"un_year":2024},{"country":"Serbia","imf_gdp_usd_mn":111204,"imf_year":2026,"world_bank_gdp_usd_mn":99953,"world_bank_year":2025,"un_gdp_usd_mn":89074,"un_year":2024},{"country":"Sri Lanka","imf_gdp_usd_mn":110680,"imf_year":2026,"world_bank_gdp_usd_mn":108825,"world_bank_year":2025,"un_gdp_usd_mn":98714,"un_year":2024},{"country":"Ivory Coast","imf_gdp_usd_mn":110446,"imf_year":2026,"world_bank_gdp_usd_mn":99774,"world_bank_year":2025,"un_gdp_usd_mn":85894,"un_year":2024},{"country":"Luxembourg","imf_gdp_usd_mn":108330,"imf_year":2026,"world_bank_gdp_usd_mn":101158,"world_bank_year":2025,"un_gdp_usd_mn":93280,"un_year":2024},{"country":"Belarus","imf_gdp_usd_mn":108110,"imf_year":2026,"world_bank_gdp_usd_mn":93397,"world_bank_year":2025,"un_gdp_usd_mn":75962,"un_year":2024},{"country":"Lithuania","imf_gdp_usd_mn":104721,"imf_year":2026,"world_bank_gdp_usd_mn":95210,"world_bank_year":2025,"un_gdp_usd_mn":84869,"un_year":2024},{"country":"Panama","imf_gdp_usd_mn":96471,"imf_year":2026,"world_bank_gdp_usd_mn":90463,"world_bank_year":2025,"un_gdp_usd_mn":86260,"un_year":2024},{"country":"Tanzania","imf_gdp_usd_mn":96181,"imf_year":2026,"world_bank_gdp_usd_mn":90143,"world_bank_year":2025,"un_gdp_usd_mn":79236,"un_year":2024},{"country":"Uruguay","imf_gdp_usd_mn":95155,"imf_year":2026,"world_bank_gdp_usd_mn":85348,"world_bank_year":2025,"un_gdp_usd_mn":80962,"un_year":2024},{"country":"Azerbaijan","imf_gdp_usd_mn":89181,"imf_year":2026,"world_bank_gdp_usd_mn":75938,"world_bank_year":2025,"un_gdp_usd_mn":74316,"un_year":2024},{"country":"Slovenia","imf_gdp_usd_mn":88869,"imf_year":2026,"world_bank_gdp_usd_mn":79648,"world_bank_year":2025,"un_gdp_usd_mn":72485,"un_year":2024},{"country":"Myanmar","imf_gdp_usd_mn":83172,"imf_year":2026,"world_bank_gdp_usd_mn":81666,"world_bank_year":2025,"un_gdp_usd_mn":64796,"un_year":2024},{"country":"Turkmenistan","imf_gdp_usd_mn":83000,"imf_year":2026,"world_bank_gdp_usd_mn":49829,"world_bank_year":2025,"un_gdp_usd_mn":68655,"un_year":2024},{"country":"Uganda","imf_gdp_usd_mn":72242,"imf_year":2026,"world_bank_gdp_usd_mn":61986,"world_bank_year":2025,"un_gdp_usd_mn":56369,"un_year":2024},{"country":"Zimbabwe","imf_gdp_usd_mn":65915,"imf_year":2026,"world_bank_gdp_usd_mn":51216,"world_bank_year":2025,"un_gdp_usd_mn":45719,"un_year":2024},{"country":"Jordan","imf_gdp_usd_mn":64880,"imf_year":2026,"world_bank_gdp_usd_mn":61610,"world_bank_year":2025,"un_gdp_usd_mn":53352,"un_year":2024},{"country":"Cameroon","imf_gdp_usd_mn":64810,"imf_year":2026,"world_bank_gdp_usd_mn":58933,"world_bank_year":2025,"un_gdp_usd_mn":53297,"un_year":2024},{"country":"Paraguay","imf_gdp_usd_mn":64001,"imf_year":2026,"world_bank_gdp_usd_mn":49278,"world_bank_year":2025,"un_gdp_usd_mn":44739,"un_year":2024},{"country":"Tunisia","imf_gdp_usd_mn":62738,"imf_year":2026,"world_bank_gdp_usd_mn":57503,"world_bank_year":2025,"un_gdp_usd_mn":53493,"un_year":2024},{"country":"Libya","imf_gdp_usd_mn":56948,"imf_year":2026,"world_bank_gdp_usd_mn":48099,"world_bank_year":2025,"un_gdp_usd_mn":48484,"un_year":2024},{"country":"Macau","imf_gdp_usd_mn":54656,"imf_year":2026,"world_bank_gdp_usd_mn":52061,"world_bank_year":2025,"un_gdp_usd_mn":49467,"un_year":2024},{"country":"Cambodia","imf_gdp_usd_mn":54180,"imf_year":2026,"world_bank_gdp_usd_mn":51267,"world_bank_year":2025,"un_gdp_usd_mn":45913,"un_year":2024},{"country":"Bolivia","imf_gdp_usd_mn":53843,"imf_year":2026,"world_bank_gdp_usd_mn":64769,"world_bank_year":2025,"un_gdp_usd_mn":46627,"un_year":2024},{"country":"Latvia","imf_gdp_usd_mn":53162,"imf_year":2026,"world_bank_gdp_usd_mn":48619,"world_bank_year":2025,"un_gdp_usd_mn":43684,"un_year":2024},{"country":"Estonia","imf_gdp_usd_mn":51029,"imf_year":2026,"world_bank_gdp_usd_mn":47031,"world_bank_year":2025,"un_gdp_usd_mn":42765,"un_year":2024},{"country":"Bahrain","imf_gdp_usd_mn":46018,"imf_year":2026,"world_bank_gdp_usd_mn":48966,"world_bank_year":2025,"un_gdp_usd_mn":47110,"un_year":2024},{"country":"Nepal","imf_gdp_usd_mn":45593,"imf_year":2026,"world_bank_gdp_usd_mn":45490,"world_bank_year":2025,"un_gdp_usd_mn":42692,"un_year":2024},{"country":"Guinea","imf_gdp_usd_mn":45307,"imf_year":2026,"world_bank_gdp_usd_mn":28346,"world_bank_year":2025,"un_gdp_usd_mn":36465,"un_year":2024},{"country":"Cyprus","imf_gdp_usd_mn":44292,"imf_year":2026,"world_bank_gdp_usd_mn":41226,"world_bank_year":2025,"un_gdp_usd_mn":37635,"un_year":2024},{"country":"Georgia","imf_gdp_usd_mn":44109,"imf_year":2026,"world_bank_gdp_usd_mn":38144,"world_bank_year":2025,"un_gdp_usd_mn":34192,"un_year":2024},{"country":"Iceland","imf_gdp_usd_mn":42772,"imf_year":2026,"world_bank_gdp_usd_mn":38583,"world_bank_year":2025,"un_gdp_usd_mn":33222,"un_year":2024},{"country":"Zambia","imf_gdp_usd_mn":42384,"imf_year":2026,"world_bank_gdp_usd_mn":28880,"world_bank_year":2025,"un_gdp_usd_mn":25303,"un_year":2024},{"country":"Honduras","imf_gdp_usd_mn":40969,"imf_year":2026,"world_bank_gdp_usd_mn":39601,"world_bank_year":2025,"un_gdp_usd_mn":37094,"un_year":2024},{"country":"Guyana","imf_gdp_usd_mn":40341,"imf_year":2026,"world_bank_gdp_usd_mn":27097,"world_bank_year":2025,"un_gdp_usd_mn":24659,"un_year":2024},{"country":"Haiti","imf_gdp_usd_mn":39389,"imf_year":2026,"world_bank_gdp_usd_mn":32077,"world_bank_year":2025,"un_gdp_usd_mn":25312,"un_year":2024},{"country":"El Salvador","imf_gdp_usd_mn":39379,"imf_year":2026,"world_bank_gdp_usd_mn":36708,"world_bank_year":2025,"un_gdp_usd_mn":35365,"un_year":2024},{"country":"Bosnia and Herzegovina","imf_gdp_usd_mn":37264,"imf_year":2026,"world_bank_gdp_usd_mn":32600,"world_bank_year":2025,"un_gdp_usd_mn":30478,"un_year":2024},{"country":"Senegal","imf_gdp_usd_mn":37076,"imf_year":2025,"world_bank_gdp_usd_mn":37007,"world_bank_year":2025,"un_gdp_usd_mn":36715,"un_year":2024},{"country":"Papua New Guinea","imf_gdp_usd_mn":36296,"imf_year":2026,"world_bank_gdp_usd_mn":32499,"world_bank_year":2025,"un_gdp_usd_mn":32262,"un_year":2024},{"country":"Mali","imf_gdp_usd_mn":34909,"imf_year":2026,"world_bank_gdp_usd_mn":30069,"world_bank_year":2025,"un_gdp_usd_mn":26588,"un_year":2024},{"country":"Lebanon","imf_gdp_usd_mn":34494,"imf_year":2025,"world_bank_gdp_usd_mn":25972,"world_bank_year":2024,"un_gdp_usd_mn":37990,"un_year":2024},{"country":"Armenia","imf_gdp_usd_mn":32974,"imf_year":2026,"world_bank_gdp_usd_mn":29243,"world_bank_year":2025,"un_gdp_usd_mn":25955,"un_year":2024},{"country":"Albania","imf_gdp_usd_mn":32769,"imf_year":2026,"world_bank_gdp_usd_mn":30540,"world_bank_year":2025,"un_gdp_usd_mn":27037,"un_year":2024},{"country":"Burkina Faso","imf_gdp_usd_mn":32408,"imf_year":2026,"world_bank_gdp_usd_mn":27627,"world_bank_year":2025,"un_gdp_usd_mn":23250,"un_year":2024},{"country":"Mongolia","imf_gdp_usd_mn":31131,"imf_year":2026,"world_bank_gdp_usd_mn":25369,"world_bank_year":2025,"un_gdp_usd_mn":23586,"un_year":2024},{"country":"Sudan","imf_gdp_usd_mn":30861,"imf_year":2026,"world_bank_gdp_usd_mn":60163,"world_bank_year":2025,"un_gdp_usd_mn":25574,"un_year":2024},{"country":"Malta","imf_gdp_usd_mn":30508,"imf_year":2026,"world_bank_gdp_usd_mn":27772,"world_bank_year":2025,"un_gdp_usd_mn":25030,"un_year":2024},{"country":"Benin","imf_gdp_usd_mn":27410,"imf_year":2026,"world_bank_gdp_usd_mn":24566,"world_bank_year":2025,"un_gdp_usd_mn":21483,"un_year":2024},{"country":"Trinidad and Tobago","imf_gdp_usd_mn":26818,"imf_year":2026,"world_bank_gdp_usd_mn":25943,"world_bank_year":2025,"un_gdp_usd_mn":25634,"un_year":2024},{"country":"Kyrgyzstan","imf_gdp_usd_mn":26687,"imf_year":2026,"world_bank_gdp_usd_mn":22624,"world_bank_year":2025,"un_gdp_usd_mn":17478,"un_year":2024},{"country":"Gabon","imf_gdp_usd_mn":25993,"imf_year":2026,"world_bank_gdp_usd_mn":21427,"world_bank_year":2025,"un_gdp_usd_mn":20867,"un_year":2024},{"country":"Nicaragua","imf_gdp_usd_mn":25404,"imf_year":2026,"world_bank_gdp_usd_mn":22237,"world_bank_year":2025,"un_gdp_usd_mn":19694,"un_year":2024},{"country":"Chad","imf_gdp_usd_mn":25237,"imf_year":2026,"world_bank_gdp_usd_mn":21473,"world_bank_year":2025,"un_gdp_usd_mn":19906,"un_year":2024},{"country":"Mozambique","imf_gdp_usd_mn":24769,"imf_year":2026,"world_bank_gdp_usd_mn":22338,"world_bank_year":2025,"un_gdp_usd_mn":22745,"un_year":2024},{"country":"Jamaica","imf_gdp_usd_mn":23906,"imf_year":2026,"world_bank_gdp_usd_mn":22705,"world_bank_year":2025,"un_gdp_usd_mn":22014,"un_year":2024},{"country":"Niger","imf_gdp_usd_mn":23367,"imf_year":2026,"world_bank_gdp_usd_mn":21646,"world_bank_year":2025,"un_gdp_usd_mn":17491,"un_year":2024},{"country":"Moldova","imf_gdp_usd_mn":22223,"imf_year":2026,"world_bank_gdp_usd_mn":20352,"world_bank_year":2025,"un_gdp_usd_mn":18200,"un_year":2024},{"country":"Botswana","imf_gdp_usd_mn":22125,"imf_year":2026,"world_bank_gdp_usd_mn":19928,"world_bank_year":2025,"un_gdp_usd_mn":19401,"un_year":2024},{"country":"North Macedonia","imf_gdp_usd_mn":21236,"imf_year":2026,"world_bank_gdp_usd_mn":19101,"world_bank_year":2025,"un_gdp_usd_mn":16952,"un_year":2024},{"country":"Tajikistan","imf_gdp_usd_mn":21114,"imf_year":2026,"world_bank_gdp_usd_mn":17661,"world_bank_year":2025,"un_gdp_usd_mn":13949,"un_year":2024},{"country":"Madagascar","imf_gdp_usd_mn":20975,"imf_year":2026,"world_bank_gdp_usd_mn":19620,"world_bank_year":2025,"un_gdp_usd_mn":17421,"un_year":2024},{"country":"Afghanistan","imf_gdp_usd_mn":19711,"imf_year":2025,"world_bank_gdp_usd_mn":17779,"world_bank_year":2024,"un_gdp_usd_mn":18283,"un_year":2024},{"country":"Syria","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":23738,"world_bank_year":2022,"un_gdp_usd_mn":17254,"un_year":2024},{"country":"North Korea","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":null,"world_bank_year":null,"un_gdp_usd_mn":17199,"un_year":2024},{"country":"Congo","imf_gdp_usd_mn":19115,"imf_year":2026,"world_bank_gdp_usd_mn":16307,"world_bank_year":2025,"un_gdp_usd_mn":16412,"un_year":2024},{"country":"Brunei","imf_gdp_usd_mn":18873,"imf_year":2026,"world_bank_gdp_usd_mn":15032,"world_bank_year":2025,"un_gdp_usd_mn":15463,"un_year":2024},{"country":"Rwanda","imf_gdp_usd_mn":18673,"imf_year":2026,"world_bank_gdp_usd_mn":16372,"world_bank_year":2025,"un_gdp_usd_mn":15111,"un_year":2024},{"country":"Laos","imf_gdp_usd_mn":18388,"imf_year":2026,"world_bank_gdp_usd_mn":18303,"world_bank_year":2025,"un_gdp_usd_mn":16129,"un_year":2024},{"country":"Malawi","imf_gdp_usd_mn":18309,"imf_year":2026,"world_bank_gdp_usd_mn":14918,"world_bank_year":2025,"un_gdp_usd_mn":11734,"un_year":2024},{"country":"Bahamas","imf_gdp_usd_mn":18279,"imf_year":2026,"world_bank_gdp_usd_mn":15833,"world_bank_year":2024,"un_gdp_usd_mn":15833,"un_year":2024},{"country":"Namibia","imf_gdp_usd_mn":17938,"imf_year":2026,"world_bank_gdp_usd_mn":15080,"world_bank_year":2025,"un_gdp_usd_mn":13372,"un_year":2024},{"country":"Palestine","imf_gdp_usd_mn":17167,"imf_year":2025,"world_bank_gdp_usd_mn":17167,"world_bank_year":2025,"un_gdp_usd_mn":16017,"un_year":2024},{"country":"Mauritius","imf_gdp_usd_mn":16944,"imf_year":2026,"world_bank_gdp_usd_mn":16158,"world_bank_year":2025,"un_gdp_usd_mn":14953,"un_year":2024},{"country":"Somalia","imf_gdp_usd_mn":14820,"imf_year":2026,"world_bank_gdp_usd_mn":12995,"world_bank_year":2025,"un_gdp_usd_mn":11966,"un_year":2024},{"country":"Equatorial Guinea","imf_gdp_usd_mn":14280,"imf_year":2026,"world_bank_gdp_usd_mn":12823,"world_bank_year":2025,"un_gdp_usd_mn":12288,"un_year":2024},{"country":"Channel Islands","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":12507,"world_bank_year":2023,"un_gdp_usd_mn":null,"un_year":null},{"country":"Mauritania","imf_gdp_usd_mn":14264,"imf_year":2026,"world_bank_gdp_usd_mn":11680,"world_bank_year":2025,"un_gdp_usd_mn":10912,"un_year":2024},{"country":"Kosovo","imf_gdp_usd_mn":14154,"imf_year":2026,"world_bank_gdp_usd_mn":12456,"world_bank_year":2025,"un_gdp_usd_mn":11154,"un_year":2024},{"country":"Togo","imf_gdp_usd_mn":13141,"imf_year":2026,"world_bank_gdp_usd_mn":11890,"world_bank_year":2025,"un_gdp_usd_mn":10163,"un_year":2024},{"country":"Yemen","imf_gdp_usd_mn":10982,"imf_year":2026,"world_bank_gdp_usd_mn":21606,"world_bank_year":2018,"un_gdp_usd_mn":14304,"un_year":2024},{"country":"Monaco","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":11126,"world_bank_year":2024,"un_gdp_usd_mn":11126,"un_year":2024},{"country":"Montenegro","imf_gdp_usd_mn":10123,"imf_year":2026,"world_bank_gdp_usd_mn":9233,"world_bank_year":2025,"un_gdp_usd_mn":8274,"un_year":2024},{"country":"Bermuda","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":9194,"world_bank_year":2024,"un_gdp_usd_mn":8840,"un_year":2024},{"country":"Liechtenstein","imf_gdp_usd_mn":9592,"imf_year":2026,"world_bank_gdp_usd_mn":8906,"world_bank_year":2024,"un_gdp_usd_mn":8628,"un_year":2024},{"country":"New Caledonia","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":8549,"world_bank_year":2024,"un_gdp_usd_mn":8549,"un_year":2024},{"country":"Cayman Islands","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":7765,"world_bank_year":2024,"un_gdp_usd_mn":7657,"un_year":2024},{"country":"Sierra Leone","imf_gdp_usd_mn":8520,"imf_year":2026,"world_bank_gdp_usd_mn":7464,"world_bank_year":2025,"un_gdp_usd_mn":6792,"un_year":2024},{"country":"Barbados","imf_gdp_usd_mn":8256,"imf_year":2026,"world_bank_gdp_usd_mn":8017,"world_bank_year":2025,"un_gdp_usd_mn":7598,"un_year":2024},{"country":"Maldives","imf_gdp_usd_mn":8148,"imf_year":2026,"world_bank_gdp_usd_mn":7741,"world_bank_year":2025,"un_gdp_usd_mn":7062,"un_year":2024},{"country":"South Sudan","imf_gdp_usd_mn":7983,"imf_year":2026,"world_bank_gdp_usd_mn":11998,"world_bank_year":2015,"un_gdp_usd_mn":3522,"un_year":2024},{"country":"Isle of Man","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":7576,"world_bank_year":2023,"un_gdp_usd_mn":null,"un_year":null},{"country":"Guam","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":6910,"world_bank_year":2022,"un_gdp_usd_mn":null,"un_year":null},{"country":"French Polynesia","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":6324,"world_bank_year":2024,"un_gdp_usd_mn":6323,"un_year":2024},{"country":"Burundi","imf_gdp_usd_mn":7606,"imf_year":2026,"world_bank_gdp_usd_mn":3365,"world_bank_year":2025,"un_gdp_usd_mn":4431,"un_year":2024},{"country":"Fiji","imf_gdp_usd_mn":6568,"imf_year":2026,"world_bank_gdp_usd_mn":6198,"world_bank_year":2025,"un_gdp_usd_mn":5968,"un_year":2024},{"country":"Eswatini","imf_gdp_usd_mn":6054,"imf_year":2026,"world_bank_gdp_usd_mn":5161,"world_bank_year":2025,"un_gdp_usd_mn":4947,"un_year":2024},{"country":"Suriname","imf_gdp_usd_mn":5981,"imf_year":2026,"world_bank_gdp_usd_mn":4524,"world_bank_year":2025,"un_gdp_usd_mn":4435,"un_year":2024},{"country":"Liberia","imf_gdp_usd_mn":5715,"imf_year":2026,"world_bank_gdp_usd_mn":5246,"world_bank_year":2025,"un_gdp_usd_mn":5251,"un_year":2024},{"country":"U.S. Virgin Islands","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":4672,"world_bank_year":2022,"un_gdp_usd_mn":null,"un_year":null},{"country":"Central African Republic","imf_gdp_usd_mn":5079,"imf_year":2026,"world_bank_gdp_usd_mn":3066,"world_bank_year":2025,"un_gdp_usd_mn":2752,"un_year":2024},{"country":"Andorra","imf_gdp_usd_mn":4916,"imf_year":2026,"world_bank_gdp_usd_mn":4501,"world_bank_year":2025,"un_gdp_usd_mn":4040,"un_year":2024},{"country":"Djibouti","imf_gdp_usd_mn":4870,"imf_year":2026,"world_bank_gdp_usd_mn":4625,"world_bank_year":2025,"un_gdp_usd_mn":4152,"un_year":2024},{"country":"Aruba","imf_gdp_usd_mn":4679,"imf_year":2026,"world_bank_gdp_usd_mn":4168,"world_bank_year":2024,"un_gdp_usd_mn":4192,"un_year":2024},{"country":"Faroe Islands","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":4053,"world_bank_year":2024,"un_gdp_usd_mn":null,"un_year":null},{"country":"Bhutan","imf_gdp_usd_mn":3909,"imf_year":2026,"world_bank_gdp_usd_mn":3579,"world_bank_year":2025,"un_gdp_usd_mn":3347,"un_year":2024},{"country":"Curaçao","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":3561,"world_bank_year":2024,"un_gdp_usd_mn":3561,"un_year":2024},{"country":"Greenland","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":3327,"world_bank_year":2023,"un_gdp_usd_mn":3466,"un_year":2024},{"country":"Belize","imf_gdp_usd_mn":3444,"imf_year":2026,"world_bank_gdp_usd_mn":3327,"world_bank_year":2025,"un_gdp_usd_mn":3204,"un_year":2024},{"country":"Cape Verde","imf_gdp_usd_mn":3389,"imf_year":2026,"world_bank_gdp_usd_mn":3057,"world_bank_year":2025,"un_gdp_usd_mn":2768,"un_year":2024},{"country":"Lesotho","imf_gdp_usd_mn":3102,"imf_year":2026,"world_bank_gdp_usd_mn":2574,"world_bank_year":2025,"un_gdp_usd_mn":2391,"un_year":2024},{"country":"Gambia","imf_gdp_usd_mn":3018,"imf_year":2026,"world_bank_gdp_usd_mn":2594,"world_bank_year":2025,"un_gdp_usd_mn":2372,"un_year":2024},{"country":"Guinea-Bissau","imf_gdp_usd_mn":2944,"imf_year":2026,"world_bank_gdp_usd_mn":2528,"world_bank_year":2025,"un_gdp_usd_mn":2008,"un_year":2024},{"country":"Saint Lucia","imf_gdp_usd_mn":2757,"imf_year":2026,"world_bank_gdp_usd_mn":2656,"world_bank_year":2025,"un_gdp_usd_mn":2574,"un_year":2024},{"country":"Zanzibar","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":null,"world_bank_year":null,"un_gdp_usd_mn":2530,"un_year":2024},{"country":"San Marino","imf_gdp_usd_mn":2434,"imf_year":2026,"world_bank_gdp_usd_mn":2027,"world_bank_year":2023,"un_gdp_usd_mn":2082,"un_year":2024},{"country":"Antigua and Barbuda","imf_gdp_usd_mn":2391,"imf_year":2026,"world_bank_gdp_usd_mn":2338,"world_bank_year":2025,"un_gdp_usd_mn":2162,"un_year":2024},{"country":"Seychelles","imf_gdp_usd_mn":2366,"imf_year":2026,"world_bank_gdp_usd_mn":2387,"world_bank_year":2025,"un_gdp_usd_mn":2162,"un_year":2024},{"country":"Timor-Leste","imf_gdp_usd_mn":2170,"imf_year":2026,"world_bank_gdp_usd_mn":1902,"world_bank_year":2025,"un_gdp_usd_mn":1866,"un_year":2024},{"country":"Eritrea","imf_gdp_usd_mn":1982,"imf_year":2019,"world_bank_gdp_usd_mn":2065,"world_bank_year":2011,"un_gdp_usd_mn":1917,"un_year":2024},{"country":"British Virgin Islands","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":null,"world_bank_year":null,"un_gdp_usd_mn":1830,"un_year":2024},{"country":"Sint Maarten","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":1888,"world_bank_year":2025,"un_gdp_usd_mn":1670,"un_year":2024},{"country":"Solomon Islands","imf_gdp_usd_mn":1866,"imf_year":2026,"world_bank_gdp_usd_mn":1750,"world_bank_year":2025,"un_gdp_usd_mn":1584,"un_year":2024},{"country":"Comoros","imf_gdp_usd_mn":1728,"imf_year":2026,"world_bank_gdp_usd_mn":1815,"world_bank_year":2025,"un_gdp_usd_mn":1567,"un_year":2024},{"country":"Turks and Caicos Islands","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":1745,"world_bank_year":2024,"un_gdp_usd_mn":1757,"un_year":2024},{"country":"Grenada","imf_gdp_usd_mn":1554,"imf_year":2026,"world_bank_gdp_usd_mn":1420,"world_bank_year":2025,"un_gdp_usd_mn":1372,"un_year":2024},{"country":"Vanuatu","imf_gdp_usd_mn":1386,"imf_year":2026,"world_bank_gdp_usd_mn":1354,"world_bank_year":2025,"un_gdp_usd_mn":1092,"un_year":2024},{"country":"Samoa","imf_gdp_usd_mn":1347,"imf_year":2026,"world_bank_gdp_usd_mn":1288,"world_bank_year":2025,"un_gdp_usd_mn":1253,"un_year":2024},{"country":"Saint Vincent and the Grenadines","imf_gdp_usd_mn":1270,"imf_year":2026,"world_bank_gdp_usd_mn":1255,"world_bank_year":2025,"un_gdp_usd_mn":1136,"un_year":2024},{"country":"Saint Kitts and Nevis","imf_gdp_usd_mn":1147,"imf_year":2026,"world_bank_gdp_usd_mn":1184,"world_bank_year":2025,"un_gdp_usd_mn":1122,"un_year":2024},{"country":"Northern Mariana Islands","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":1096,"world_bank_year":2022,"un_gdp_usd_mn":null,"un_year":null},{"country":"São Tomé and Príncipe","imf_gdp_usd_mn":1123,"imf_year":2026,"world_bank_gdp_usd_mn":981,"world_bank_year":2025,"un_gdp_usd_mn":828,"un_year":2024},{"country":"American Samoa","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":871,"world_bank_year":2022,"un_gdp_usd_mn":null,"un_year":null},{"country":"Dominica","imf_gdp_usd_mn":788,"imf_year":2026,"world_bank_gdp_usd_mn":724,"world_bank_year":2025,"un_gdp_usd_mn":689,"un_year":2024},{"country":"Tonga","imf_gdp_usd_mn":727,"imf_year":2026,"world_bank_gdp_usd_mn":679,"world_bank_year":2025,"un_gdp_usd_mn":648,"un_year":2024},{"country":"Saint Martin","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":649,"world_bank_year":2021,"un_gdp_usd_mn":null,"un_year":null},{"country":"Federated States of Micronesia","imf_gdp_usd_mn":531,"imf_year":2026,"world_bank_gdp_usd_mn":502,"world_bank_year":2025,"un_gdp_usd_mn":471,"un_year":2024},{"country":"Anguilla","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":null,"world_bank_year":null,"un_gdp_usd_mn":456,"un_year":2024},{"country":"Cook Islands","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":null,"world_bank_year":null,"un_gdp_usd_mn":414,"un_year":2024},{"country":"Kiribati","imf_gdp_usd_mn":402,"imf_year":2026,"world_bank_gdp_usd_mn":349,"world_bank_year":2025,"un_gdp_usd_mn":343,"un_year":2024},{"country":"Palau","imf_gdp_usd_mn":373,"imf_year":2026,"world_bank_gdp_usd_mn":345,"world_bank_year":2025,"un_gdp_usd_mn":310,"un_year":2024},{"country":"Marshall Islands","imf_gdp_usd_mn":338,"imf_year":2026,"world_bank_gdp_usd_mn":308,"world_bank_year":2025,"un_gdp_usd_mn":281,"un_year":2024},{"country":"Nauru","imf_gdp_usd_mn":196,"imf_year":2026,"world_bank_gdp_usd_mn":176,"world_bank_year":2025,"un_gdp_usd_mn":187,"un_year":2024},{"country":"Montserrat","imf_gdp_usd_mn":null,"imf_year":null,"world_bank_gdp_usd_mn":null,"world_bank_year":null,"un_gdp_usd_mn":81,"un_year":2024},{"country":"Tuvalu","imf_gdp_usd_mn":83,"imf_year":2026,"world_bank_gdp_usd_mn":57,"world_bank_year":2025,"un_gdp_usd_mn":56,"un_year":2024}]}</script>
+<script>
+(function () {
+  "use strict";
+  var DATA = JSON.parse(document.getElementById("gdp-data").textContent);
+  var ROWS = DATA.rows;
+  var SOURCES = [
+    { key: "imf", label: "IMF", year: DATA.years.imf },
+    { key: "world_bank", label: "World Bank", year: DATA.years.world_bank },
+    { key: "un", label: "United Nations", short: "UN", year: DATA.years.un }
+  ];
+
+  // ---------- formatting ----------
+  function money(mn) {
+    if (mn == null) return "—";
+    if (mn >= 1e6) return "$" + (mn / 1e6).toFixed(2) + "T";
+    if (mn >= 1e3) return "$" + (mn / 1e3).toLocaleString("en-US", { maximumFractionDigits: 1, minimumFractionDigits: 1 }) + "B";
+    return "$" + mn.toLocaleString("en-US") + "M";
+  }
+  function pct(x, d) { return (x * 100).toFixed(d == null ? 1 : d) + "%"; }
+  function esc(s) { var el = document.createElement("span"); el.textContent = s; return el.innerHTML; }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function val(r, k) { return r[k + "_gdp_usd_mn"]; }
+
+  // ---------- header ----------
+  document.getElementById("n-countries").textContent = ROWS.length;
+  var link = document.getElementById("src-link");
+  link.href = DATA.source_url; link.textContent = "Wikipedia — List of countries by GDP (nominal)";
+  document.getElementById("scraped").textContent = DATA.scraped_on;
+  var lm = document.getElementById("lastmod");
+  if (DATA.page_last_edited) lm.textContent = "Page last edited " + DATA.page_last_edited; else lm.remove();
+
+  // ---------- insights (computed from the embedded data) ----------
+  var imfSorted = ROWS.filter(function (r) { return val(r, "imf") != null; })
+    .sort(function (a, b) { return val(b, "imf") - val(a, "imf"); });
+  var worldImf = DATA.world.imf;
+  var top5 = imfSorted.slice(0, 5);
+  var top5Sum = top5.reduce(function (s, r) { return s + val(r, "imf"); }, 0);
+  var trillionClub = imfSorted.filter(function (r) { return val(r, "imf") >= 1e6; });
+
+  var leader = imfSorted[0], running = 0, beaten = 0;
+  for (var i = 1; i < imfSorted.length; i++) {
+    if (running + val(imfSorted[i], "imf") > val(leader, "imf")) break;
+    running += val(imfSorted[i], "imf"); beaten++;
+  }
+
+  // Biggest relative disagreement among sizeable economies (all three sources, smallest >= $50B).
+  var gap = null;
+  ROWS.forEach(function (r) {
+    var vs = SOURCES.map(function (s) { return { s: s, v: val(r, s.key) }; });
+    if (vs.some(function (x) { return x.v == null; })) return;
+    var lo = vs.reduce(function (a, b) { return b.v < a.v ? b : a; });
+    var hi = vs.reduce(function (a, b) { return b.v > a.v ? b : a; });
+    if (lo.v < 50000) return;
+    var rel = hi.v / lo.v - 1;
+    if (!gap || rel > gap.rel) gap = { r: r, lo: lo, hi: hi, rel: rel };
+  });
+
+  function names(list) {
+    var n = list.map(function (r) { return r.country; });
+    return n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
+  }
+  var insights = [
+    { label: "Top 5 share of world GDP", value: pct(top5Sum / worldImf),
+      note: names(top5) + " together produce " + money(top5Sum) + " of the world's " + money(worldImf) + " (IMF " + DATA.years.imf + ")." },
+    { label: "Economies above $1 trillion", value: String(trillionClub.length),
+      note: "From " + leader.country + " down to " + trillionClub[trillionClub.length - 1].country + " (" + money(val(trillionClub[trillionClub.length - 1], "imf")) + "), by IMF " + DATA.years.imf + " estimates." },
+    { label: "Largest economy vs the rest", value: money(val(leader, "imf")),
+      note: leader.country + " alone is larger than the next " + beaten + " economies combined (" + names(imfSorted.slice(1, beaten + 1)) + ", " + money(running) + ")." },
+    { label: "Biggest gap between sources", value: "+" + pct(gap.rel, 0),
+      note: gap.r.country + ": " + (gap.hi.s.short || gap.hi.s.label) + " " + gap.hi.s.year + " puts it at " + money(gap.hi.v) + ", " + (gap.lo.s.short || gap.lo.s.label) + " " + gap.lo.s.year + " at " + money(gap.lo.v) + ". Largest relative spread among economies of $50B+." }
+  ];
+  document.getElementById("insights").innerHTML = insights.map(function (c) {
+    return '<article class="card insight"><p class="label">' + esc(c.label) + '</p><p class="value">' +
+      esc(c.value) + '</p><p class="note">' + esc(c.note) + "</p></article>";
+  }).join("");
+
+  // ---------- chart ----------
+  var current = "imf", chart = null;
+  var toggle = document.getElementById("source-toggle");
+  toggle.innerHTML = SOURCES.map(function (s) {
+    return '<button type="button" data-key="' + s.key + '" aria-pressed="' + (s.key === current) + '">' +
+      esc((s.short || s.label) + " " + s.year) + "</button>";
+  }).join("");
+  toggle.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    current = b.dataset.key;
+    toggle.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    renderChart();
+  });
+
+  function topFor(key) {
+    return ROWS.filter(function (r) { return val(r, key) != null; })
+      .sort(function (a, b) { return val(b, key) - val(a, key); }).slice(0, 15);
+  }
+
+  // Draws the value at each bar's tip, in text ink (never the series color).
+  var tipLabels = {
+    id: "tipLabels",
+    afterDatasetsDraw: function (c) {
+      var ctx = c.ctx, meta = c.getDatasetMeta(0);
+      ctx.save();
+      ctx.font = "500 12px system-ui, -apple-system, 'Segoe UI', sans-serif";
+      ctx.fillStyle = css("--text-2");
+      ctx.textBaseline = "middle";
+      meta.data.forEach(function (bar, i) {
+        ctx.fillText(money(c.data.datasets[0].data[i]), bar.x + 6, bar.y);
+      });
+      ctx.restore();
+    }
+  };
+
+  function renderChart() {
+    var src = SOURCES.filter(function (s) { return s.key === current; })[0];
+    var top = topFor(current);
+    var world = DATA.world[current];
+    var topSum = top.reduce(function (s, r) { return s + val(r, current); }, 0);
+    document.getElementById("chart-sub").textContent =
+      "Nominal GDP, " + src.label + " " + src.year + " · together " + pct(topSum / world) + " of world GDP";
+
+    if (typeof Chart === "undefined") { renderFallback(top, current); return; }
+
+    var labels = top.map(function (r) { return r.country; });
+    var values = top.map(function (r) { return val(r, current); });
+    if (chart) {
+      chart.data.labels = labels; chart.data.datasets[0].data = values;
+      chart.update(); return;
+    }
+    chart = new Chart(document.getElementById("chart"), {
+      type: "bar",
+      data: { labels: labels, datasets: [{
+        data: values,
+        backgroundColor: css("--accent"),
+        hoverBackgroundColor: css("--header-to"),
+        borderRadius: 4, borderSkipped: "start",
+        maxBarThickness: 22, categoryPercentage: 0.8, barPercentage: 0.9
+      }]},
+      options: {
+        indexAxis: "y",
+        maintainAspectRatio: false,
+        animation: { duration: 400 },
+        layout: { padding: { right: 64 } },
+        interaction: { mode: "index", axis: "y", intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: css("--text"), titleColor: css("--surface"), bodyColor: css("--surface"),
+            padding: 10, cornerRadius: 8, displayColors: false,
+            callbacks: {
+              label: function (it) {
+                var r = topFor(current)[it.dataIndex];
+                var yr = r[current + "_year"];
+                return [money(it.parsed.x) + (yr !== DATA.years[current] ? " (" + yr + " figure)" : ""),
+                        pct(it.parsed.x / DATA.world[current]) + " of world GDP"];
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            grid: { color: css("--hairline") },
+            border: { color: css("--axis") },
+            ticks: { color: css("--text-2"), callback: function (v) { return v === 0 ? "$0" : "$" + v / 1e6 + "T"; }, maxTicksLimit: 8 }
+          },
+          y: {
+            grid: { display: false },
+            border: { color: css("--axis") },
+            ticks: { color: css("--text"), font: { size: 13 } }
+          }
+        }
+      },
+      plugins: [tipLabels]
+    });
+  }
+
+  function renderFallback(top, key) {
+    document.getElementById("chart-box").style.display = "none";
+    var fb = document.getElementById("fallback");
+    fb.style.display = "block";
+    var max = val(top[0], key);
+    fb.innerHTML = top.map(function (r) {
+      return '<div class="row"><span>' + esc(r.country) + '</span><div class="bar" style="width:' +
+        (val(r, key) / max * 100).toFixed(1) + '%"></div><span class="num">' + money(val(r, key)) + "</span></div>";
+    }).join("");
+  }
+
+  renderChart();
+  // Re-theme the chart when the OS switches light/dark.
+  if (window.matchMedia) {
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
+      if (chart) { chart.destroy(); chart = null; }
+      renderChart();
+    });
+  }
+
+  // ---------- table ----------
+  var imfRank = {};
+  imfSorted.forEach(function (r, i) { imfRank[r.country] = i + 1; });
+  ROWS.forEach(function (r) { r._rank = imfRank[r.country] || null; r._share = val(r, "imf") != null ? val(r, "imf") / worldImf : null; });
+  var maxShare = imfSorted.length ? imfSorted[0]._share : 1;
+
+  var COLS = [
+    { key: "_rank", label: "#", type: "num", title: "Rank by IMF estimate" },
+    { key: "country", label: "Country / territory", type: "text" },
+    { key: "imf", label: "IMF " + DATA.years.imf, type: "gdp" },
+    { key: "world_bank", label: "World Bank " + DATA.years.world_bank, type: "gdp" },
+    { key: "un", label: "UN " + DATA.years.un, type: "gdp" },
+    { key: "_share", label: "Share of world (IMF)", type: "num" }
+  ];
+  var sort = { key: "_rank", dir: 1 }, query = "";
+
+  var headRow = document.getElementById("thead-row");
+  function drawHead() {
+    headRow.innerHTML = COLS.map(function (c) {
+      var active = sort.key === c.key;
+      var aria = active ? ' aria-sort="' + (sort.dir > 0 ? "ascending" : "descending") + '"' : "";
+      var arrow = active ? (sort.dir > 0 ? "▲" : "▼") : "↕";
+      return "<th scope=\"col\"" + aria + (c.title ? ' title="' + esc(c.title) + '"' : "") +
+        '><button type="button" data-key="' + c.key + '">' + esc(c.label) +
+        ' <span class="arrow" aria-hidden="true">' + arrow + "</span></button></th>";
+    }).join("");
+  }
+  headRow.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var k = b.dataset.key;
+    var col = COLS.filter(function (c) { return c.key === k; })[0];
+    if (sort.key === k) sort.dir = -sort.dir;
+    else sort = { key: k, dir: (col.type === "text" || k === "_rank") ? 1 : -1 };
+    drawHead(); drawBody();
+  });
+
+  function sortValue(r, k) {
+    var c = COLS.filter(function (x) { return x.key === k; })[0];
+    return c.type === "gdp" ? val(r, k) : r[k];
+  }
+
+  function cellGdp(r, k) {
+    var v = val(r, k);
+    if (v == null) return '<td class="missing" title="No estimate">—</td>';
+    var yr = r[k + "_year"];
+    var note = yr !== DATA.years[k] ? '<span class="yr">(' + yr + ")</span>" : "";
+    return '<td title="US$ ' + v.toLocaleString("en-US") + ' million">' + money(v) + note + "</td>";
+  }
+
+  var tbody = document.getElementById("tbody");
+  function drawBody() {
+    var q = query.trim().toLowerCase();
+    var list = ROWS.filter(function (r) { return !q || r.country.toLowerCase().indexOf(q) !== -1; });
+    list.sort(function (a, b) {
+      var x = sortValue(a, sort.key), y = sortValue(b, sort.key);
+      if (x == null && y == null) return a.country.localeCompare(b.country);
+      if (x == null) return 1;          // missing values always sink to the bottom
+      if (y == null) return -1;
+      var d = typeof x === "string" ? x.localeCompare(y) : x - y;
+      return d * sort.dir || a.country.localeCompare(b.country);
+    });
+    tbody.innerHTML = list.map(function (r) {
+      var share = r._share == null ? '<td class="missing">—</td>' :
+        '<td><span class="share">' + pct(r._share, r._share < 0.001 ? 3 : 2) +
+        '<i style="width:' + Math.max(2, r._share / maxShare * 60).toFixed(1) + 'px"></i></span></td>';
+      return "<tr><td class=\"rank\">" + (r._rank || "—") + '</td><td class="country">' + esc(r.country) + "</td>" +
+        cellGdp(r, "imf") + cellGdp(r, "world_bank") + cellGdp(r, "un") + share + "</tr>";
+    }).join("");
+    document.getElementById("empty").hidden = list.length > 0;
+    document.getElementById("count").textContent = list.length === ROWS.length
+      ? ROWS.length + " countries" : list.length + " of " + ROWS.length + " countries";
+  }
+  document.getElementById("search").addEventListener("input", function (e) { query = e.target.value; drawBody(); });
+
+  drawHead(); drawBody();
+})();
+</script>
+</body>
+</html>
